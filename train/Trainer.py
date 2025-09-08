@@ -87,16 +87,12 @@ class Trainer():
                 at_labels = batch_data['at_label']
                 va_labels = batch_data['va_label']
                 vt_labels = batch_data['vt_label']
-                output, fus_fea_cat,fus_fea_multiplication,fea_cls_visual, fea_cls_text, fea_cls_audio,fea_emo,fea_vat = self.model(**batch_data)
+                output, fus_fea_cat,fus_fea_multiplication,fea_cls_visual, fea_cls_text, fea_cls_audio = self.model(**batch_data)
                 loss_at = cosine_contrastive_loss(fea_cls_audio,fea_cls_text,at_labels)
                 loss_vt = cosine_contrastive_loss(fea_cls_visual, fea_cls_text, vt_labels)
                 loss_va = cosine_contrastive_loss(fea_cls_visual,fea_cls_audio, va_labels)
-                loss_emo = self.CEloss(fea_emo, labels)
-                loss_vat = self.CEloss(fea_vat, labels)
-                loss_total = loss_emo + loss_vat #+ loss_at + loss_vt + loss_va
-
                 loss = (self.CEloss(output, labels) + self.alpha * self.CEloss(fus_fea_cat, labels) + self.beta * self.CEloss(fus_fea_multiplication, labels) +
-                        self.gamma * (loss_at + loss_vt + loss_va ) )
+                        self.gamma * (loss_at + loss_vt + loss_va ))
 
                 loss.backward()
                 self.optimizer.step()
@@ -135,18 +131,12 @@ class Trainer():
                 va_labels = batch_data['va_label']
                 vt_labels = batch_data['vt_label']
                 with torch.no_grad():
-                    output, fus_fea_cat,fus_fea_multiplication,fea_cls_visual, fea_cls_text, fea_cls_audio,fea_emo,fea_vat = self.model(**batch_data)
+                    output, fus_fea_cat,fus_fea_multiplication,fea_cls_visual, fea_cls_text, fea_cls_audio = self.model(**batch_data)
                     loss_at = cosine_contrastive_loss(fea_cls_audio, fea_cls_text, at_labels)
                     loss_vt = cosine_contrastive_loss(fea_cls_visual, fea_cls_text, vt_labels)
                     loss_va = cosine_contrastive_loss(fea_cls_visual, fea_cls_audio, va_labels)
-                    loss_emo = self.CEloss(fea_emo, labels)
-                    loss_vat = self.CEloss(fea_vat, labels)
-                    loss_total = loss_emo + loss_vat #+ loss_at + loss_vt + loss_va
-
-
-
-                    loss = (self.CEloss(output, labels) + self.alpha * self.CEloss(fus_fea_cat, labels) + self.beta * self.CEloss(fus_fea_multiplication, labels) +
-                            self.gamma * (loss_at + loss_vt + loss_va ) )
+                    loss = (self.CEloss(output, labels) + self.alpha * self.CEloss(fus_fea_cat,labels) + self.beta * self.CEloss(fus_fea_multiplication, labels) +
+                            self.gamma * (loss_at + loss_vt + loss_va))
                 val_loss += loss.item() * labels.size(0)
                 val_tpred.extend(torch.max(output, 1)[1].tolist())
                
@@ -195,7 +185,7 @@ class Trainer():
                     if k!='vid':
                         batch_data[k]=v.cuda()
                 labels = batch_data['label']
-                output,fus_fea_cat,fus_fea_multiplication,fea_cls_visual, fea_cls_text, fea_cls_audio,fea_emo,fea_vat = self.model(**batch_data)
+                output,fus_fea_cat,fus_fea_multiplication,fea_cls_visual, fea_cls_text, fea_cls_audio = self.model(**batch_data)
                 label.extend(labels.tolist())
                 pred.extend(torch.max(output, 1)[1].tolist())
                
