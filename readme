@@ -1,0 +1,14 @@
+venv\Scripts\activate
+
+python -m pip install -r requirements.txt
+
+pip install torch==2.6.0+cu124 torchvision==0.21.0+cu124 torchaudio==2.6.0+cu124 --extra-index-url https://download.pytorch.org/whl/cu124
+
+python main.py --dataset fakett --mode train --epoches 20 --batch_size 128 --early_stop 5 --gpu 0 --lr 0.00005 --alpha 0.08 --beta 0.07
+
+deactivate
+
+python mainn.py --dataset fakett --mode inference_test --inference_ckp /content/fakingrecipe/checkpoints/fakett/FakingRecipe_val_3_0.9933
+
+
+
