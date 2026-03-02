@@ -10,7 +10,7 @@ import copy
 import torch.nn.functional as F
 
 class Trainer():
-    def __init__(self,model,device,lr,dataloaders,save_param_path,writer,early_stop,epoches,model_name,save_predict_result_path,alpha,beta,gamma,scheduler_option=False,save_threshold = 0.7, start_epoch = 0):
+    def __init__(self,model,device,lr,dataloaders,save_param_path,writer,early_stop,epoches,model_name,save_predict_result_path,alpha,beta,gamma,scheduler_option=False,save_threshold = 0.78, start_epoch = 0):
         self.model = model
         self.device = device
         self.model_name = model_name
@@ -87,12 +87,12 @@ class Trainer():
                 at_labels = batch_data['at_label']
                 va_labels = batch_data['va_label']
                 vt_labels = batch_data['vt_label']
-                output, fus_fea_cat,fus_fea_multiplication,fea_cls_visual, fea_cls_text, fea_cls_audio = self.model(**batch_data)
+                output, fus_fea_multi, fea_clas, fea_cls_visual, fea_cls_text, fea_cls_audio = self.model(**batch_data)
                 loss_at = cosine_contrastive_loss(fea_cls_audio,fea_cls_text,at_labels)
                 loss_vt = cosine_contrastive_loss(fea_cls_visual, fea_cls_text, vt_labels)
                 loss_va = cosine_contrastive_loss(fea_cls_visual,fea_cls_audio, va_labels)
-                loss = (self.CEloss(output, labels) + self.alpha * self.CEloss(fus_fea_cat, labels) + self.beta * self.CEloss(fus_fea_multiplication, labels) +
-                        self.gamma * (loss_at + loss_vt + loss_va ))
+                loss = (self.CEloss(output, labels) + self.alpha * self.CEloss(fus_fea_multi,labels) + self.beta * self.CEloss(fea_clas, labels) +
+                            self.gamma * (loss_at + loss_vt + loss_va))
 
                 loss.backward()
                 self.optimizer.step()
@@ -122,6 +122,7 @@ class Trainer():
             val_tpred = []
             val_tlabel = [] 
             for batch in tqdm(self.dataloaders['val']):
+            #for batch in tqdm(self.dataloaders['test']):
                 batch_data=batch
                 for k,v in batch_data.items():
                     if k!='vid':
@@ -131,11 +132,11 @@ class Trainer():
                 va_labels = batch_data['va_label']
                 vt_labels = batch_data['vt_label']
                 with torch.no_grad():
-                    output, fus_fea_cat,fus_fea_multiplication,fea_cls_visual, fea_cls_text, fea_cls_audio = self.model(**batch_data)
+                    output, fus_fea_multi, fea_clas,fea_cls_visual, fea_cls_text, fea_cls_audio = self.model(**batch_data)
                     loss_at = cosine_contrastive_loss(fea_cls_audio, fea_cls_text, at_labels)
                     loss_vt = cosine_contrastive_loss(fea_cls_visual, fea_cls_text, vt_labels)
                     loss_va = cosine_contrastive_loss(fea_cls_visual, fea_cls_audio, va_labels)
-                    loss = (self.CEloss(output, labels) + self.alpha * self.CEloss(fus_fea_cat,labels) + self.beta * self.CEloss(fus_fea_multiplication, labels) +
+                    loss = (self.CEloss(output, labels) + self.alpha * self.CEloss(fus_fea_multi,labels) + self.beta * self.CEloss(fea_clas, labels) +
                             self.gamma * (loss_at + loss_vt + loss_va))
                 val_loss += loss.item() * labels.size(0)
                 val_tpred.extend(torch.max(output, 1)[1].tolist())
@@ -143,6 +144,7 @@ class Trainer():
                 val_tlabel.extend(labels.tolist())
             #epoch_loss_val = val_loss / len(self.dataloaders['test'].dataset)
             epoch_loss_val = val_loss / len(self.dataloaders['val'].dataset)
+            #epoch_loss_val = val_loss / len(self.dataloaders['test'].dataset)
             print('Val Loss: {:.4f} '.format(epoch_loss_val))
             results_val = metrics(val_tlabel, val_tpred)
             print (results_val)
@@ -179,13 +181,14 @@ class Trainer():
         vid=[]
 
         for batch in tqdm(self.dataloaders['test']):
+        #for batch in tqdm(self.dataloaders['val']):
             with torch.no_grad(): 
                 batch_data=batch
                 for k,v in batch_data.items():
                     if k!='vid':
                         batch_data[k]=v.cuda()
                 labels = batch_data['label']
-                output,fus_fea_cat,fus_fea_multiplication,fea_cls_visual, fea_cls_text, fea_cls_audio = self.model(**batch_data)
+                output, fus_fea_multi, fea_clas, fea_cls_visual, fea_cls_text, fea_cls_audio = self.model(**batch_data)
                 label.extend(labels.tolist())
                 pred.extend(torch.max(output, 1)[1].tolist())
                
@@ -239,6 +242,7 @@ class Inferencer():
         label=[]
         vid=[]
         pred=[]
+        confidence_scores = []
         
         for batch in tqdm(self.dataloader):
             with torch.no_grad(): 
@@ -249,7 +253,12 @@ class Inferencer():
                 labels = batch_data['label']
                 model_output = self.model(**batch_data)
                 
-                outputs = model_output[0] # Always take the first output for prediction
+                outputs = model_output[0] 
+
+                # probabilities = F.softmax(outputs, dim=1)
+                # pred_labels = torch.max(probabilities, 1)[1]
+                # scores = torch.max(probabilities, 1)[0]
+                # confidence_scores.extend(scores.tolist())
                 
                 label.extend(labels.tolist())
                 pred.extend(torch.max(outputs, 1)[1].tolist())
@@ -258,6 +267,7 @@ class Inferencer():
         time_elapsed = time.time() - since
         print('Inference complete in {:.0f}m {:.0f}s'.format(time_elapsed // 60, time_elapsed % 60))
         
+        #result=pd.DataFrame({'vid':vid,'label':label,'pred':pred, 'confidence': confidence_scores})
         result=pd.DataFrame({'vid':vid,'label':label,'pred':pred})
         result.to_csv(self.save_predict_result_path+self.model_name+'.csv',sep='\t',index=False)
 

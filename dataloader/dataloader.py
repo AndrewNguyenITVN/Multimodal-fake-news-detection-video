@@ -4,7 +4,7 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
-class CA_FVD_Dataset(Dataset):
+class ECA_FVD_Dataset(Dataset):
     def __init__(self, vid_path,dataset):
         self.dataset=dataset
         if dataset=='fakesv': 
@@ -102,7 +102,7 @@ def pad_frame_sequence(seq_len,lst):
     return torch.stack(result), torch.stack(attention_masks)
 
 
-def collate_fn_CA_FVD(batch):
+def collate_fn_ECA_FVD(batch):
     num_visual_frames=83
 
     vid = [item['vid'] for item in batch]

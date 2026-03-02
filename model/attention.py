@@ -36,6 +36,7 @@ class PoswiseFeedForwardNet(nn.Module):
         output = self.dropout(output)
 
         return self.layer_norm(residual + output)
+    # Input → Linear → ReLU → Linear → Dropout → Residual + LayerNorm
 
 class MultiHeadAttention(nn.Module):
     def __init__(self, d_k, d_v, n_heads, dropout, d_model, visual_len, sen_len, fea_v, fea_s, pos):
